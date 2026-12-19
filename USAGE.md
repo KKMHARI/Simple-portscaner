@@ -21,21 +21,21 @@ You can pass single hosts, hostnames, CIDR network blocks, IP ranges, or a file 
 ### 1. Hostnames and Single IPs
 ```bash
 python portscan.py 127.0.0.1
-python portscan.py scanme.nmap.org
+python portscan.py scanme.nmap.org -4
 python portscan.py 192.168.1.1 192.168.1.254
 ```
 
 ### 2. CIDR Subnets
-Scan all hosts in a subnet (e.g. `/24` or `/28`):
+Scan all hosts in a subnet (up to 65,536 hosts per target):
 ```bash
 python portscan.py 192.168.1.0/24 -p 22,80,443
 ```
 
 ### 3. IP Ranges
-Scan a continuous range of IP addresses:
+Scan a continuous range of IPv4 or IPv6 addresses:
 ```bash
 python portscan.py 10.0.0.1-10.0.0.50 -p 80,443
-# Or using suffix notation:
+# Or using IPv4 suffix notation:
 python portscan.py 192.168.1.10-50 -p 22,80
 ```
 
@@ -56,30 +56,37 @@ python portscan.py -iL targets.txt -p 80,443,8080
 
 ---
 
-## Selecting Ports (`-p`, `--ports`)
+## Selecting Ports (`-p`, `--top-ports`, `--all-ports`)
 
 If omitted, the scanner checks a default list of 22 standard services (SSH, HTTP, HTTPS, MySQL, RDP, etc.).
 
-### Comma-separated list:
+### Comma-separated list & ranges:
 ```bash
 python portscan.py example.com -p 21,22,80,443,3306,8080
-```
-
-### Port ranges:
-```bash
 python portscan.py example.com -p 1-1024
+python portscan.py example.com -p 22,80,443,8000-8080
 ```
 
-### Combined syntax:
+### Top N or All Ports:
 ```bash
-python portscan.py example.com -p 22,80,443,8000-8080
+python portscan.py example.com --top-ports 50
+python portscan.py 127.0.0.1 --all-ports
 ```
 
 ---
 
-## Service Banner Grabbing (`-b`, `--banner`)
+## UDP Scanning (`--udp`)
 
-Add the `-b` or `--banner` flag to interrogate open ports and detect service versions:
+Run a best-effort UDP scan (sends protocol probes on common ports like DNS/53 and NTP/123):
+```bash
+python portscan.py 192.168.1.1 --udp -p 53,123,161 --show-closed
+```
+
+---
+
+## Service & TLS Banner Grabbing (`-b`, `--banner`)
+
+Add `-b` or `--banner` to interrogate open ports (including TLS/HTTPS ports like 443 and 8443):
 
 ```bash
 python portscan.py 192.168.1.1 -p 21,22,80,443 --banner
@@ -87,68 +94,40 @@ python portscan.py 192.168.1.1 -p 21,22,80,443 --banner
 
 Example output with banner grabbing:
 ```text
-PORT    STATE     SERVICE       BANNER                      DETAIL
--------------------------------------------------------------------------
-22      open      ssh           SSH-2.0-OpenSSH_8.9p1       0.8 ms
-80      open      http          Server: nginx/1.18.0        1.2 ms
+PORT       STATE          SERVICE       BANNER                      DETAIL
+-----------------------------------------------------------------------------------
+22/tcp     open           ssh           SSH-2.0-OpenSSH_8.9p1       0.8 ms
+80/tcp     open           http          Server: nginx/1.18.0        1.2 ms
+443/tcp    open           https         Server: nginx/1.18.0 [TLSv1.3] 4.5 ms
 ```
 
 ---
 
-## Exporting Results (`-o`, `-f`)
+## Exporting Results (`-o`, `-f`, `--open-only`)
 
-### Export to JSON:
+### Export only open ports to JSON:
 ```bash
-python portscan.py example.com -p 80,443 --banner -o results.json
+python portscan.py example.com -p 80,443 --banner --open-only -o results.json
 ```
 
-Example `results.json`:
-```json
-[
-  {
-    "host": "example.com",
-    "ip": "93.184.216.34",
-    "port": 80,
-    "state": "open",
-    "service": "http",
-    "banner": "Server: ECS (dcb/7F3E)",
-    "elapsed_ms": 14.2,
-    "reason": "connected"
-  }
-]
-```
-
-### Export to CSV:
+### Export to CSV or Table:
 ```bash
 python portscan.py 192.168.1.0/24 -p 22,80,443 -o results.csv
+python portscan.py 192.168.1.0/24 -p 22,80,443 -f table -o results.txt
 ```
 
 ---
 
-## Performance & Concurrency Tuning
+## Performance, Rate Limiting & Output
 
-### Timeout (`-t`, `--timeout`)
-Connection timeout per port in seconds (default: `0.75`).
-* For local / high-speed LAN networks: `-t 0.2`
-* For high-latency or remote connections: `-t 1.5`
-
+### Timeout (`-t`), Workers (`-w`), and Rate Limit (`--rate-limit`)
 ```bash
-python portscan.py 192.168.1.1 -t 0.3
+python portscan.py 192.168.1.1 -t 0.3 -w 128
+python portscan.py example.com -p 1-1000 --rate-limit 100
 ```
 
-### Parallel Workers (`-w`, `--workers`)
-Number of concurrent threads (default: `64`).
+### Quiet & Plain-Text Mode
 ```bash
-python portscan.py example.com -p 1-10000 -w 150
-```
-
----
-
-## Colors and Terminal Customization
-
-Terminal output uses ANSI colors by default. To disable color highlighting (e.g. for piping or clean logs):
-
-```bash
-python portscan.py 127.0.0.1 --no-color
+python portscan.py 192.168.1.0/24 -p 22,80 --quiet --no-color
 ```
 Or set the environment variable `NO_COLOR=1`.
